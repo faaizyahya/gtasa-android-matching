@@ -78,7 +78,9 @@ public class WarMedia extends WarGamepad {
         };
     }
     public String OBFU_GetDeviceID() { return ""; }
-    public String FileGetArchiveName(int type) { return ""; }
+    public String FileGetArchiveName(int type) {
+        return com.nvidia.devtech.RuntimeDataArchivePaths.resolve(getFilesDir(), type);
+    }
     public boolean IsAppInstalled(String packageName) {
         if (packageName == null || !packageName.matches("[A-Za-z0-9_.]+")) return false;
         try { getPackageManager().getPackageInfo(packageName, 0); return true; }
