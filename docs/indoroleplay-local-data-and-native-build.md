@@ -76,12 +76,16 @@ trap 'rm -rf "$OUT"' EXIT
 The Android-facing importer also compiles against the installed API 37 `android.jar`; that is a
 source-compile check, not SAF/device validation. No Android device or emulator is available.
 
-The attempted offline `:app:assembleDebug` currently fails because this integration checkout does not
-contain the legacy Java `com.nvidia.devtech.NvEventQueueActivity` and `WarGamepad` classes used by the
-existing shell and `WarMedia`. The native engine source still contains its JNI/C++ hooks, but not those
-Java classes. Do not replace them with a fake activity or claim runtime readiness. The shortest next
-step is to provide the rights-cleared, exact-revision Java integration source expected by this JNI
-surface (or authorize a candidate-specific adapter using actual checked-in engine interfaces), then
-re-run offline compile. A native build additionally needs the Linux x86_64 pinned Nix environment and
-rights-cleared runtime dependencies. A gameplay frame further requires user-supplied compatible game
-data and real-device/emulator validation.
+After expanding the sparse checkout to include the already tracked `android-integration/java` tree,
+the offline `:app:assembleDebug` succeeded with Gradle 9.7.0, JDK 17, and the installed SDK Platform
+37. The artifact is `app/build/outputs/apk/debug/app-debug.apk` (1,003,699 bytes; SHA-256
+`840e8dfd9e0f5747f3bf43bf4f68d28cfc9850720c83714d955e155fd5c2b1cc`), package
+`id.indoroleplay.android`, versionCode 1, versionName `0.1.0-synthetic`, minSdk 26, targetSdk 37.
+Its IndoRoleplay debug signature verifies. The APK contains no native libraries, OBBs, or GTA data;
+native loading and PLAY remain disabled. No device/emulator launch was possible.
+
+The native engine build was not run: this Apple M1 macOS host has neither `nix` nor `devenv`, while
+the documented pinned build shell and compiler are Linux x86_64 + Wine based. The installed NDK
+26.3.11579264 and CMake 3.22.1 cannot reproduce the matching output. A native build additionally
+needs the documented local build environment and rights-cleared runtime dependencies. A gameplay
+frame further requires user-supplied compatible game data and real-device/emulator validation.
