@@ -17,6 +17,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -70,6 +71,8 @@ public abstract class NvEventQueueActivity extends WarMedia {
 
     private final Object eglLock = new Object();
     private final AtomicReference<SurfaceEpoch> currentEpoch = new AtomicReference<>();
+    private final NativeEventThreadTermination nativeEventThreadTermination =
+            new NativeEventThreadTermination();
     private final AtomicBoolean firstFrame = new AtomicBoolean();
     private volatile FirstFrameListener frameListener;
     private volatile long runtimeSessionId;
@@ -155,6 +158,10 @@ public abstract class NvEventQueueActivity extends WarMedia {
         stopRequested = true;
         WarGamepad.publish(WarGamepad.State.disconnected());
         quitAndWait();
+        // quitAndWait() skips pthread_join if the event loop has already set s_alreadyFinishing.
+        // The legacy loop invokes finish() before returning; join its attached Java Thread peer
+        // as a second termination fence before JNI globals, EGL, or the Surface lease are freed.
+        nativeEventThreadTermination.awaitTermination();
         nativeLoopStopped = true;
     }
 
@@ -301,6 +308,7 @@ public abstract class NvEventQueueActivity extends WarMedia {
     }
 
     @Override public void finish() {
+        nativeEventThreadTermination.captureCurrentThread();
         if (!stopRequested && !firstFrame.get()) {
             FirstFrameListener listener = frameListener;
             if (listener != null) listener.onRuntimeEndedBeforeFirstFrame(runtimeSessionId,
