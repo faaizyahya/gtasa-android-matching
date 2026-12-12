@@ -11,7 +11,7 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, indoroleplay]
   workflow_dispatch:
 
 permissions:
