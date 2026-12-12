@@ -20,11 +20,18 @@ package/version metadata without installing the APK, and streams every ZIP membe
 readability. These hashes are import records only; they do not prove publisher identity, legality,
 authenticity, or compatibility. No publisher key or expected hash is configured.
 
-After validation, the importer writes and syncs a `READY` marker, renames the generation into
+After validation, the importer writes and syncs a `READY` marker, atomically renames the generation into
 `filesDir/game-data/generations/generation-*`, and atomically replaces `filesDir/game-data/active-generation`.
-The previous generation remains untouched if import or pointer publication fails. Interrupted staging
-directories are removed on next manager initialization. The APK and OBBs remain private to the app and
-are never uploaded, packaged in the IndoRoleplay APK, or added to Git/CI.
+The previous generation remains untouched if import or pointer publication fails. Startup removes
+incomplete `.staging-*` trees and a pending pointer. It removes unreferenced complete generations only
+after the active generation itself validates; if the pointer is invalid it preserves complete
+generations for recovery. The APK and OBBs remain private to the app and are never uploaded, packaged
+in the IndoRoleplay APK, or added to Git/CI.
+
+The Android UI reports the last import operation separately from `GameDataManager.isReady()`, the
+single readiness query for the active generation. A failed replacement or low-storage error stays
+visible while a previously validated generation can still be reported READY. Native runtime
+availability is separate and remains false in the current app.
 
 `WarMedia.FileGetArchiveName()` maps engine `OSFA_DataMain` (1) and `OSFA_DataPatch` (2) to the
 validated files under the active generation. `OSFA_Application` (0) is rejected. Both OBBs, the APK
@@ -50,7 +57,7 @@ the Linux x86_64 NDK toolchain, Wine, zstd, binutils, make, Python with pyelftoo
 sockets for Wine. It targets Linux x86_64; this Apple M1 macOS host has neither `nix` nor `devenv`.
 The installed Android NDK 26.3.11579264 and CMake 3.22.1 are not the matching compiler: repository
 evidence identifies NDK r15c / Android clang 5.0.300080, GCC 4.9 binutils and Windows-hosted clang under
-Wine as necessary for a byte-identical build. No build was run in this phase.
+Wine as necessary for a byte-identical build. The native matching build was not run in this phase.
 
 The repo's `orig/arm64/libSCAnd.so.txt` and `orig/arm64/libOpenAL64.so.txt` are symbol/link stubs, not
 runtime libraries. The actual Android runtime dependency inventory names `libSCAnd.so` and
@@ -61,7 +68,7 @@ asset is part of this change.
 
 ## Verification performed and current blockers
 
-The dependency-free synthetic test can be run from the engine root with the existing JDK 17:
+The dependency-free synthetic host tests can be run from the engine root with the existing JDK 17:
 
 ```sh
 JDK=/opt/homebrew/Cellar/openjdk@17/17.0.21.1/libexec/openjdk.jdk/Contents/Home
@@ -69,17 +76,33 @@ OUT=$(mktemp -d /tmp/irp-obb-test.XXXXXX)
 trap 'rm -rf "$OUT"' EXIT
 "$JDK/bin/javac" --release 17 -d "$OUT" \
   android-integration/java/com/nvidia/devtech/RuntimeDataArchivePaths.java \
-  android-integration/test/com/nvidia/devtech/RuntimeDataArchivePathsTest.java
+  android-integration/java/id/indoroleplay/android/GameDataImportTransaction.java \
+  android-integration/test/com/nvidia/devtech/RuntimeDataArchivePathsTest.java \
+  android-integration/test/id/indoroleplay/android/GameDataImportTransactionTest.java
 "$JDK/bin/java" -ea -cp "$OUT" com.nvidia.devtech.RuntimeDataArchivePathsTest
+"$JDK/bin/java" -ea -cp "$OUT" id.indoroleplay.android.GameDataImportTransactionTest
 ```
+
+The tests use synthetic APK bytes and ZIP archives with a synthetic APK metadata inspector; they do
+not represent genuine GTA data. The transaction suite covers cancellation before and during APK/OBB
+copies, interrupted replacement, insufficient space with or without an active generation, wrong package/version, missing main/patch OBB,
+corrupt archives, incomplete markers, atomic pointer replacement, failed replacement preservation,
+restart cleanup/recovery, repeated recovery, and duplicate import admission. The path suite checks
+DataMain/DataPatch mapping, invalid pointers/markers, missing companion archives, repeated resolution,
+and generation switching. `GameDataManagerSafInstrumentationTest` is wired to the app test source set
+and compiles against the installed SDK's optional test runner. It checks that the app's import button
+launches the tree picker, cancellation does not begin an import, runtime remains disabled, and a newly
+constructed manager reads the same durable readiness. It has not run on a device/emulator and does not
+validate real DocumentsProvider permissions or streams.
 
 The Android-facing importer also compiles against the installed API 37 `android.jar`; that is a
 source-compile check, not SAF/device validation. No Android device or emulator is available.
 
 After expanding the sparse checkout to include the already tracked `android-integration/java` tree,
-the offline `:app:assembleDebug` succeeded with Gradle 9.7.0, JDK 17, and the installed SDK Platform
-37. The artifact is `app/build/outputs/apk/debug/app-debug.apk` (1,003,699 bytes; SHA-256
-`840e8dfd9e0f5747f3bf43bf4f68d28cfc9850720c83714d955e155fd5c2b1cc`), package
+the offline `:app:assembleDebug` and instrumentation Java compilation succeeded with Gradle 9.7.0,
+JDK 17, and the installed SDK Platform 37. The artifact is `app/build/outputs/apk/debug/app-debug.apk`
+(1,010,920 bytes; SHA-256
+`06492d6a997f7522f5e1be170bc5a908ca7e55586171605dfb136836dae67675`), package
 `id.indoroleplay.android`, versionCode 1, versionName `0.1.0-synthetic`, minSdk 26, targetSdk 37.
 Its IndoRoleplay debug signature verifies. The APK contains no native libraries, OBBs, or GTA data;
 native loading and PLAY remain disabled. No device/emulator launch was possible.
