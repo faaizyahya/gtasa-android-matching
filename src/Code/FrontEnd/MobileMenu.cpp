@@ -80,7 +80,9 @@ void EnterSocialCLub();
 extern "C" bool SigningOutfromApp;
 extern "C" bool hasTouchScreen;
 void CachePlayerControls();
+#if !defined(INDOROLEPLAY_STANDALONE)
 extern "C" int GetCloudUploadResult();
+#endif
 void Menu_ApplyAudioSettings();
 void Menu_ApplyLanguage();
 bool Menu_DeleteSlot(int slot);
@@ -1645,6 +1647,7 @@ public:
     }
 };
 
+#if !defined(INDOROLEPLAY_STANDALONE)
 class CloudWaitScreen : public ConfirmationScreen
 {
     void (*okFunc)(void *);
@@ -1675,6 +1678,7 @@ public:
     }
     static void SaveDone(void *data) { PopScreen(false); }
 };
+#endif
 
 class GameScreen : public CharSelectScreen
 {
@@ -2684,9 +2688,13 @@ public:
         {
             SaveGameStateType = eNormalSave;
             int ret = PcSaveHelper.SaveSlot(slotNum, false);
+#if !defined(INDOROLEPLAY_STANDALONE)
             if (IsCloudSlot(slotNum))
                 PushScreen(new CloudWaitScreen("FET_SG", "FESZ_WR", SaveDone, &slotNum), false);
             else if (ret != NO_ERR_SUCCESS)
+#else
+            if (ret != NO_ERR_SUCCESS)
+#endif
                 PushScreen(new OkScreen("FET_SG", "FES_SVF", SaveFailed, NULL), false);
             else
                 PushScreen(new OkScreen("FET_SG", "FES_SSC", SaveDone, NULL), false);
