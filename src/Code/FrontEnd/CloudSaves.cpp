@@ -17,18 +17,6 @@ extern bool hasTouchScreen;
 bool TempSignIn;
 int NextCheckTime;
 
-// Android application setup is required by both runtime profiles. Keep it outside
-// the Social Club implementation guard so standalone builds retain startup setup.
-void OS_ApplicationPreinit()
-{
-    if (OS_ServiceAppCommand("IsAmazonBuild", "") == true)
-        SetupDataDownload();
-
-    SetJNEEnvFunc((JNIEnvFuncType)AND_GetJNIFunc());
-
-    hasTouchScreen = OS_GetDeviceInfo(1) != 0;
-}
-
 #if defined(INDOROLEPLAY_STANDALONE)
 // The standalone gameplay profile does not contain Social Club. This is service availability,
 // not an authentication result; no sign-in state is fabricated or queried.
@@ -192,6 +180,16 @@ void SaveGameToSCCloud(int SlotNum, const char *saveGameData, int filesize)
     cloudStartUpload(cloudFilename[SlotNum], "multipart/form-data", saveGameData, filesize);
 }
 
+void OS_ApplicationPreinit()
+{
+    if (OS_ServiceAppCommand("IsAmazonBuild", "") == true)
+        SetupDataDownload();
+
+    SetJNEEnvFunc((JNIEnvFuncType)AND_GetJNIFunc());
+
+    hasTouchScreen = OS_GetDeviceInfo(1) != 0;
+}
+
 void SCCloudSaveStateUpdate()
 {
     if (!IsSCCloudAvailable())
@@ -297,5 +295,14 @@ void SCCloudSaveStateUpdate()
         }
         break;
     }
+}
+#endif
+
+#if defined(INDOROLEPLAY_STANDALONE)
+// Social Club JNI setup and its touch flag are unavailable in the standalone profile.
+void OS_ApplicationPreinit()
+{
+    if (OS_ServiceAppCommand("IsAmazonBuild", "") == true)
+        SetupDataDownload();
 }
 #endif
