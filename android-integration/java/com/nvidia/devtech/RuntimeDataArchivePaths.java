@@ -18,28 +18,48 @@ public final class RuntimeDataArchivePaths {
 
     private RuntimeDataArchivePaths() { }
 
-    /** Returns an empty path for missing, incomplete, corrupt-marker, or unknown archive input. */
-    public static String resolve(File filesDir, int archiveType) {
-        if (filesDir == null || (archiveType != DATA_MAIN && archiveType != DATA_PATCH)) return "";
+    /** Identity and root of the single active, READY generation. Does not select a fallback generation. */
+    public record ActiveGeneration(String id, File root) { }
+
+    public static ActiveGeneration resolveActiveGeneration(File filesDir) {
+        if (filesDir == null) return null;
         try {
             File root = new File(filesDir, "game-data").getCanonicalFile();
             File pointer = new File(root, "active-generation");
             if (Files.isSymbolicLink(pointer.toPath()) || !pointer.isFile()
-                    || pointer.length() <= 0 || pointer.length() > 80) return "";
+                    || pointer.length() <= 0 || pointer.length() > 80) return null;
             String generation = Files.readString(pointer.toPath()).trim();
-            if (!GENERATION.matcher(generation).matches()) return "";
+            if (!GENERATION.matcher(generation).matches()) return null;
             File generations = new File(root, "generations").getCanonicalFile();
-            File generationRoot = new File(generations, generation).getCanonicalFile();
-            if (!root.equals(generations.getParentFile())) return "";
-            if (!generationRoot.toPath().startsWith(root.toPath())) return "";
-            File marker = new File(generationRoot, "READY").getCanonicalFile();
+            File generationPath = new File(generations, generation);
+            if (Files.isSymbolicLink(generationPath.toPath()) || !generationPath.isDirectory()) return null;
+            File generationRoot = generationPath.getCanonicalFile();
+            if (!root.equals(generations.getParentFile()) || !generationRoot.toPath().startsWith(generations.toPath()))
+                return null;
+            File markerPath = new File(generationRoot, "READY");
+            if (Files.isSymbolicLink(markerPath.toPath())) return null;
+            File marker = markerPath.getCanonicalFile();
             if (!marker.isFile() || marker.length() <= 0 || marker.length() > 4096
-                    || !marker.toPath().startsWith(generationRoot.toPath())) return "";
+                    || !marker.toPath().startsWith(generationRoot.toPath()) || !validMarker(marker, generationRoot))
+                return null;
+            return new ActiveGeneration(generation, generationRoot);
+        } catch (Exception invalid) {
+            return null;
+        }
+    }
+
+    /** Returns an empty path for missing, incomplete, corrupt-marker, or unknown archive input. */
+    public static String resolve(File filesDir, int archiveType) {
+        if (filesDir == null || (archiveType != DATA_MAIN && archiveType != DATA_PATCH)) return "";
+        try {
+            ActiveGeneration active = resolveActiveGeneration(filesDir);
+            if (active == null) return "";
+            File generationRoot = active.root();
+            File marker = new File(generationRoot, "READY").getCanonicalFile();
             String filename = archiveType == DATA_MAIN ? MAIN : PATCH;
             File archive = new File(generationRoot, PACKAGE_DIR + "/" + filename).getCanonicalFile();
             if (!archive.toPath().startsWith(generationRoot.toPath()) || !archive.isFile() || archive.length() <= 0)
                 return "";
-            if (!validMarker(marker, generationRoot)) return "";
             return archive.getAbsolutePath();
         } catch (Exception invalid) {
             return "";

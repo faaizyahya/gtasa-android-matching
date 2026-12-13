@@ -5,9 +5,11 @@
 #include <jni.h>
 #include <stddef.h>
 
+// Opaque token managed by nv_apk_file.cpp. Callers must never dereference it.
 typedef void NvAPKFile;
 
-void NvAPKInit(jobject assetManager);
+void NvAPKInit(jobject activity, jobject assetManager);
+void NvAPKShutdown();
 NvAPKFile *NvAPKOpen(const char *path);
 void NvAPKClose(NvAPKFile *file);
 int NvAPKGetc(NvAPKFile *stream);
