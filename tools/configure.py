@@ -126,8 +126,7 @@ def main():
     thirdparty = thirdparty_sources(os.path.join(os.path.dirname(args.units), "thirdparty.csv"))
     known = {u["object"] for u in units}
     for obj, funcs in nonmatching.items():
-        whole_unit = funcs == ["*"]
-        bad = [] if whole_unit else [f for f in funcs if f == "*" or not re.fullmatch(r"[A-Za-z0-9_]+", f)]
+        bad = [f for f in funcs if not re.fullmatch(r"[A-Za-z0-9_]+", f)]
         if obj not in known or bad:
             sys.exit(f"config/nonmatching.csv: {obj}: unknown object or bad function name {bad}")
     objs, rules, decompiled, ccobjs, vendored = [], [], [], [], []
@@ -135,7 +134,7 @@ def main():
         obj = f"{BUILD}/obj/{u['object']}"
         mode_file = f"{BUILD}/units/{u['object']}.mode"
         objs.append(esc(obj))
-        src = f"{SRC}/{u['source']}" if u["source"] and nonmatching.get(u["object"]) != ["*"] else None
+        src = f"{SRC}/{u['source']}" if u["source"] else None
         opts = (["--lib"] if u["area"] == "thirdparty" else []) + ([f"--{u['language']}"] if u["language"] else [])
         incs = "".join(f" {f}" for prefix, flags in FLAGS.items() if u["source"].startswith(prefix) for f in flags)
         # an upstream source under thirdparty/ (config/thirdparty.csv), only for third-party units
@@ -186,10 +185,10 @@ def main():
           f" {THIRDPARTY}/")
 
 
-def nonmatching_arm64(path, known, standalone=False):
+def nonmatching_arm64(path, known):
     """{object: [functions]} from config/nonmatching-arm64.csv; an empty function means the whole unit."""
     out = {}
-    if standalone or not os.path.isfile(path):
+    if not os.path.isfile(path):
         return out
     with open(path) as f:
         for r in csv.DictReader(f):
@@ -212,8 +211,7 @@ def arm64(units_csv, out):
         units = [u for u in csv.DictReader(f) if u["area"] != "ndk"]
     config = os.path.dirname(units_csv)
     thirdparty = thirdparty_sources(os.path.join(config, "thirdparty.csv"))
-    pieces = nonmatching_arm64(os.path.join(config, "nonmatching-arm64.csv"), {u["object"] for u in units},
-                               standalone=os.environ.get("GTASA_BUILD_PROFILE") == "standalone")
+    pieces = nonmatching_arm64(os.path.join(config, "nonmatching-arm64.csv"), {u["object"] for u in units})
     cc, objdir, modes = f"{BUILD}/arm64/cc", f"{BUILD}/arm64/obj", f"{BUILD}/arm64/units"
     rules, ccobjs, objs, listed, linked = [], [], [], [], []
     for u in units:

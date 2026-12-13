@@ -615,8 +615,6 @@ static jboolean NVEventJNIInit(JNIEnv *env, jobject thiz, bool DoInit)
 static void NVEventCleanup(JNIEnv *env)
 {
     NVEventShutdown();
-    // RuntimeAdapter calls cleanup only after the native event thread has terminated.
-    NvAPKShutdown();
 }
 
 static jboolean NVEventTouchEvent(JNIEnv *env, jobject thiz, jint action, jint mx, jint my)
@@ -816,7 +814,7 @@ static void NVLowMemory()
 extern "C" void Java_com_nvidia_devtech_NvEventQueueActivity_jniNvAPKInit(JNIEnv *env, jobject clazz,
                                                                           jobject assetManager)
 {
-    NvAPKInit(clazz, assetManager);
+    NvAPKInit(assetManager);
 }
 
 JavaVM *globalVM;

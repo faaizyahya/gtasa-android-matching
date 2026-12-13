@@ -1,2 +1,1 @@
 object,function,note
-ARM-Android-NVIDIA/OSWFinalRelease/OSWrapperInt.o,,The original profile keeps the verified upstream object; standalone builds this unit with the APK asset bridge.

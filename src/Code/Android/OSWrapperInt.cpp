@@ -35,8 +35,18 @@
 #if !defined(__aarch64__)
 #include "../../OSWrapper/OS_AND/BUILD/jnilibs/immersion/TouchSenseImm.cpp"
 #endif
+#if defined(INDOROLEPLAY_STANDALONE)
+#include "../../OSWrapper/OS_AND/BUILD/jnilibs/nv_apk_file/nv_apk_file_standalone.cpp"
+#else
 #include "../../OSWrapper/OS_AND/BUILD/jnilibs/nv_apk_file/nv_apk_file.cpp"
+#endif
+#line 39 "src/Code/Android/OSWrapperInt.cpp"
+#if defined(INDOROLEPLAY_STANDALONE)
+#include "../../OSWrapper/OS_AND/BUILD/jnilibs/nv_event/nv_event_standalone.cpp"
+#else
 #include "../../OSWrapper/OS_AND/BUILD/jnilibs/nv_event/nv_event.cpp"
+#endif
+#line 40 "src/Code/Android/OSWrapperInt.cpp"
 #include "../../OSWrapper/OS_AND/BUILD/jnilibs/nv_file/nv_file.cpp"
 #include "../../OSWrapper/OS_AND/BUILD/jnilibs/nv_glesutil/nv_images.cpp"
 #include "../../OSWrapper/OS_AND/BUILD/jnilibs/nv_hhdds/nv_hhdds.cpp"
