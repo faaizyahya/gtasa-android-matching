@@ -74,7 +74,9 @@
 bool OS_ServiceAppCommand(const char *cmd, const char *args);
 int OS_ServiceAppCommandValue(const char *cmd, const char *args);
 void SetAndroidPaused(int paused);
+#if !defined(INDOROLEPLAY_STANDALONE)
 void EnterSocialCLub();
+#endif
 extern "C" bool SigningOutfromApp;
 extern "C" bool hasTouchScreen;
 void CachePlayerControls();
@@ -1041,6 +1043,7 @@ protected:
     }
     void RemoveAllItems() { items.Clear(); }
     static void OnTelemetrySend(SelectScreen *, int32);
+#if !defined(INDOROLEPLAY_STANDALONE)
     static void OnSocialClub(SelectScreen *screen, int32 data)
     {
         AddMenuStat(eSocialClub, 1);
@@ -1049,6 +1052,7 @@ protected:
         IsSCCloudAvailable();
         EnterSocialCLub();
     }
+#endif
     static void OnRestoreDefaults(SelectScreen *screen, int32 data)
     {
         if (!strcmp(screen->titleTag, "FEH_LOA"))
@@ -1683,8 +1687,10 @@ public:
         AddItem(new SettingSelection(MS_VibrationFeedback));
 #endif
         AddItem(new SettingSelection(MS_FrameLimiter));
+#if !defined(INDOROLEPLAY_STANDALONE)
         if (hasTouchScreen)
             AddItem(new ActionSelection("MOB_SCI", OnSocialClub, 0));
+#endif
         AddItem(new ActionSelection("MOB_RTD", OnRestoreDefaults, 0));
         renderLastAtBottom = true;
     }

@@ -103,11 +103,15 @@ def thirdparty_source(rows, source):
 
 
 def main():
+    global BUILD
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("units", nargs="?", default="config/units.csv")
     ap.add_argument("-o", "--out")
     ap.add_argument("--arch", choices=("armv7", "arm64"), default="armv7")
+    ap.add_argument("--build-root", default=BUILD,
+                    help="root directory for generated objects and unit rules (default: build)")
     args = ap.parse_args()
+    BUILD = args.build_root
     if args.arch == "arm64":
         return arm64(args.units, args.out or f"{BUILD}/arm64/units.mk")
     args.out = args.out or f"{BUILD}/units.mk"

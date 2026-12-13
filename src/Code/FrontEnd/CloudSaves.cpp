@@ -6,7 +6,6 @@
 #include "../../OSWrapper/OS_BASE/OS/OSTime.h"
 #include <string.h>
 
-bool IsSCSignedIn();
 bool OS_ServiceAppCommand(const char *cmd, const char *args);
 void SetupDataDownload();
 void *AND_GetJNIFunc();
@@ -18,6 +17,17 @@ extern bool hasTouchScreen;
 bool TempSignIn;
 int NextCheckTime;
 
+#if defined(INDOROLEPLAY_STANDALONE)
+// The standalone gameplay profile does not contain Social Club. This is service availability,
+// not an authentication result; no sign-in state is fabricated or queried.
+bool IsSCCloudAvailable() { return false; }
+bool IsSCCloudFree() { return false; }
+void UpdateCloudSaves() { }
+void AddSCCloudWatch() { }
+bool NewSCCloudSaveAvailable(int) { return false; }
+void SaveGameToSCCloud(int, const char *, int) { }
+void SCCloudSaveStateUpdate() { }
+#else
 bool IsSCCloudAvailable()
 {
     if (NextCheckTime + 5000 < OS_TimeMS())
@@ -268,3 +278,4 @@ void SCCloudSaveStateUpdate()
         break;
     }
 }
+#endif

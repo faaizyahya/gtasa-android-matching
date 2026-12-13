@@ -8,12 +8,14 @@
 #include "../../OSWrapper/OS_BASE/OS/OSFile.h"
 #include "../../OSWrapper/OS_BASE/OS/OSTime.h"
 
+#if !defined(INDOROLEPLAY_STANDALONE)
 // HEADER-TEMP: declared in the social club / profile stats code and OS_AND/ANDSystem.cpp
 extern "C" bool IsProfileStatsBusy();
 void ProfileStatsSend(const char *data, int length);
 void TelemetryDataSend(const char *name, const char *data);
 void TelemetryDataFlush();
 bool IsSCSignedIn();
+#endif
 const char *OS_SystemGetBuildinfo(int index);
 
 // HEADER-TEMP: CStats members missing from the hand-written Stats.h
@@ -131,6 +133,10 @@ void AddStat(int index, T value, char dataType, bool isFloat)
         ProfileData[index].lastValue = value;
 }
 
+#if defined(INDOROLEPLAY_STANDALONE)
+// Profile telemetry depends on Social Club and is deliberately unavailable in this profile.
+void DoProfileStats() { }
+#else
 void DoProfileStats()
 {
     if (IsProfileStatsBusy())
@@ -203,6 +209,7 @@ void DoProfileStats()
     if (statValueLength > 0)
         ProfileStatsSend(statValue, statValueLength);
 }
+#endif
 
 int DailyUse[30];
 int TimeInBackground[30];
@@ -241,6 +248,9 @@ char strforjson[5120];
 unsigned int DelayBetweenSends = 7200000;
 unsigned int OneTimeSend = 900000;
 
+#if defined(INDOROLEPLAY_STANDALONE)
+void Telemetry::SendTelemetry() { }
+#else
 void Telemetry::SendTelemetry()
 {
     int len;
@@ -282,18 +292,26 @@ void Telemetry::SendTelemetry()
 
     TelemetryDataFlush();
 }
+#endif
 
 unsigned int lastUpdateTime;
 
+#if defined(INDOROLEPLAY_STANDALONE)
+void EnterGameFromSC() { }
+#else
 void EnterGameFromSC()
 {
     if (IsSCSignedIn() == true)
         lastUpdateTime = 0;
 }
+#endif
 
 unsigned int lastUpdateProfilestatsTime;
 unsigned int DelayBetweenProfilestats = 600000;
 
+#if defined(INDOROLEPLAY_STANDALONE)
+void UpdateTelemetry() { }
+#else
 void UpdateTelemetry()
 {
     if (IsProfileStatsBusy())
@@ -315,6 +333,7 @@ void UpdateTelemetry()
         lastUpdateTime = curTime;
     }
 }
+#endif
 
 int MenuCounts[eMenuStatMax];
 bool isDirty;

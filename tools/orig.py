@@ -482,8 +482,10 @@ def read_originals():
         return
 
 
-def unpack(arch, split):
+def unpack(arch, split, standalone=False):
     """SPLIT/obj from orig/<arch>/pieces.tar.zst, SPLIT/libs from the stub texts, and SPLIT/link.sh."""
+    if standalone and arch != "arm64":
+        sys.exit("the standalone profile is currently supported only for arm64")
     cfg = ARCHES[arch]
     src = os.path.join(ORIG, arch)
     objdir = os.path.abspath(os.path.join(split, "obj"))
@@ -514,7 +516,7 @@ def unpack(arch, split):
     if arch == "arm64":
         import split64
         split64.write_link_script(os.path.join(split, "link.sh"), objdir, out, objects, [libdir],
-                                  writer="tools/orig.py")
+                                  writer="tools/orig.py", standalone=standalone)
     else:
         import split as split32
         split32.write_link_script(os.path.join(split, "link.sh"), objdir, out, objects, [libdir],
@@ -542,6 +544,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("action", choices=("pack", "unpack", "check", "stub-dump", "stub-write"))
     ap.add_argument("--arch", choices=tuple(ARCHES), default="armv7")
+    ap.add_argument("--standalone", action="store_true",
+                    help="arm64 only: omit Social Club and fail the link on unresolved imports")
     ap.add_argument("path", nargs="?", help="pack: the split directory; check: the library; stub-*: the input")
     ap.add_argument("-o", "--out", help="unpack: the split directory (build/split, build/arm64/split); "
                                         "stub-*: the output")
@@ -549,7 +553,7 @@ def main():
     if args.action == "pack":
         return pack(args.arch, args.path or os.path.join(ROOT, "build", "orig-split", args.arch))
     if args.action == "unpack":
-        return unpack(args.arch, args.out or ARCHES[args.arch]["split"])
+        return unpack(args.arch, args.out or ARCHES[args.arch]["split"], standalone=args.standalone)
     if args.action == "check":
         return check(args.arch, args.path)
     if args.action == "stub-dump":

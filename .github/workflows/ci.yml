@@ -86,3 +86,90 @@ jobs:
         with:
           name: arm64_report
           path: build/arm64/report.json
+
+  standalone:
+    # This is a distinct gameplay profile. It must not run original-binary matching or change
+    # either existing architecture check.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v30
+
+      - name: Build standalone ARM64 library
+        run: nix-shell nix/ci-shell.nix --run 'make -j"$(nproc)" ARCH=arm64 PROFILE=standalone BUILD=build/standalone'
+
+      - name: Inspect ELF and dependency closure
+        shell: bash
+        run: |
+          set -euo pipefail
+          library=build/standalone/arm64/libGTASA.so
+          inspection=build/standalone/inspection
+          mkdir -p "$inspection"
+          readelf -hW "$library" > "$inspection/readelf-header.txt"
+          readelf -dW "$library" > "$inspection/readelf-dynamic.txt"
+          readelf -Ws "$library" > "$inspection/readelf-symbols.txt"
+          nm -D "$library" > "$inspection/nm-dynamic.txt"
+          nm -D --undefined-only "$library" > "$inspection/nm-undefined.txt"
+          file "$library" > "$inspection/file.txt"
+          sha256sum "$library" > "$inspection/sha256.txt"
+          test "$(stat -c '%s' "$library")" -gt 0
+          grep -Fq 'Class:                             ELF64' "$inspection/readelf-header.txt"
+          grep -Fq 'Machine:                           AArch64' "$inspection/readelf-header.txt"
+          grep -Fq 'Library soname: [libGTASA.so]' "$inspection/readelf-dynamic.txt"
+          ! grep -Fq 'Shared library: [libSCAnd.so]' "$inspection/readelf-dynamic.txt"
+          ! grep -Fq 'Shared library: [libOpenAL64.so]' "$inspection/readelf-dynamic.txt"
+          ! grep -Eiq '(^|[^[:alnum:]_])(scmainUpdate|IsSCSignedIn|EnterSocialCLub|ProfileStatsSend|TelemetryDataSend|TelemetryDataFlush|IsProfileStatsBusy|cloud(Get|Start|Mod|Is)|sc[A-Z][[:alnum:]_]*)' "$inspection/nm-undefined.txt"
+          grep -Fq ' T JNI_OnLoad' "$inspection/nm-dynamic.txt"
+          grep -Fq ' T Java_com_nvidia_devtech_NvEventQueueActivity_jniNvAPKInit' "$inspection/nm-dynamic.txt"
+          awk '/Shared library:/ { gsub(/[\[\]]/, "", $NF); print $NF }' "$inspection/readelf-dynamic.txt" \
+            | sort -u > "$inspection/needed-libraries.txt"
+          while IFS= read -r needed; do
+            case "$needed" in
+              libandroid.so|libc.so|libdl.so|libEGL.so|libGLESv1_CM.so|libGLESv2.so|liblog.so|libm.so|libOpenSLES.so|libstdc++.so|libz.so) ;;
+              *) echo "Unvalidated DT_NEEDED dependency: $needed" >&2; exit 1 ;;
+            esac
+          done < "$inspection/needed-libraries.txt"
+          cat "$inspection/needed-libraries.txt" >> "$GITHUB_STEP_SUMMARY"
+          cat "$inspection/sha256.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload ELF inspection logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: standalone-arm64-inspection
+          path: build/standalone/inspection/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Determine repository visibility without logging credentials
+        if: success()
+        id: repository-visibility
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          private=$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY" \
+            | python3 -c 'import json,sys; print("true" if json.load(sys.stdin).get("private") is True else "false")')
+          echo "private=$private" >> "$GITHUB_OUTPUT"
+
+      # The fork currently inherits upstream's public-source distribution model. A game-derived
+      # binary artifact is therefore withheld on public repositories; only a private repository
+      # may retain the local validation output for owner inspection.
+      - name: Upload standalone binary (private repositories only)
+        if: success() && steps.repository-visibility.outputs.private == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: standalone-arm64-libGTASA
+          path: build/standalone/arm64/libGTASA.so
+          retention-days: 1
+
+      - name: Record withheld binary artifact
+        if: success() && steps.repository-visibility.outputs.private != 'true'
+        run: echo 'Standalone binary artifact withheld because this repository is not private.' >> "$GITHUB_STEP_SUMMARY"

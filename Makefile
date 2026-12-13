@@ -27,52 +27,67 @@
 
 BIN   := lib/armeabi-v7a/libGTASA.so
 PY    := python -B
-SPLIT := build/split
+PROFILE ?= original
+BUILD ?= $(if $(filter standalone,$(PROFILE)),build/standalone,build)
+export GTASA_BUILD_PROFILE := $(PROFILE)
+SPLIT := $(BUILD)/split
 SPLIT_STAMP := $(SPLIT)/.stamp
-OUT   := build/libGTASA.so
+OUT   := $(BUILD)/libGTASA.so
 
 .PHONY: all compile compare diff fakematches report report-arm64 split orig-data clean FORCE
 .DELETE_ON_ERROR:
 
 ARCH ?= armv7
+ifneq ($(PROFILE),original)
+ifneq ($(PROFILE),standalone)
+$(error PROFILE is original or standalone)
+endif
+ifneq ($(ARCH),arm64)
+$(error PROFILE=standalone is supported only with ARCH=arm64)
+endif
+endif
 ifeq ($(ARCH),arm64)
 # the arm64 build: orig/arm64's pieces (tools/split64.py's, via tools/orig.py) and the units built from source
 # (tools/configure.py --arch arm64), linked and checked like armv7's (docs/source-layout.md#the-arm64-build)
-all: compare
 BIN64 := lib/arm64-v8a/libGTASA.so
-SPLIT64 := build/arm64/split
+SPLIT64 := $(BUILD)/arm64/split
 SPLIT64_STAMP := $(SPLIT64)/.stamp
-OUT64 := build/arm64/libGTASA.so
+OUT64 := $(BUILD)/arm64/libGTASA.so
+ifeq ($(PROFILE),standalone)
+all: $(OUT64)
+else
+all: compare
+endif
 SOURCES := $(shell find src thirdparty -type f 2>/dev/null | sort)
-build/arm64/.sources: FORCE
+$(BUILD)/arm64/.sources: FORCE
 	@mkdir -p $(@D)
 	@echo '$(SOURCES)' | cmp -s - $@ || echo '$(SOURCES)' > $@
-build/arm64/units.mk: config/units-arm64.csv config/nonmatching-arm64.csv config/thirdparty.csv tools/configure.py \
-		build/arm64/.sources
-	$(PY) tools/configure.py --arch arm64 config/units-arm64.csv -o $@
+$(BUILD)/arm64/units.mk: config/units-arm64.csv config/nonmatching-arm64.csv config/thirdparty.csv tools/configure.py \
+		$(BUILD)/arm64/.sources
+	$(PY) tools/configure.py --arch arm64 --build-root $(BUILD) config/units-arm64.csv -o $@
 	@touch $@
-include build/arm64/units.mk
+include $(BUILD)/arm64/units.mk
 -include $(ARM64_CC_OBJS:=.d)
 compile: $(ARM64_CC_OBJS)
 split: $(SPLIT64_STAMP)
-$(SPLIT64_STAMP): $(wildcard orig/arm64/*) tools/orig.py
-	$(PY) tools/orig.py unpack --arch arm64 -o $(SPLIT64)
+$(SPLIT64_STAMP): $(wildcard orig/arm64/*) tools/orig.py tools/split64.py
+	$(PY) tools/orig.py unpack --arch arm64 -o $(SPLIT64) $(if $(filter standalone,$(PROFILE)),--standalone)
 	@touch $@
 orig-data:
-	$(PY) tools/split.py $(BIN64) -o build/orig-split/arm64
-	$(PY) tools/orig.py pack --arch arm64 build/orig-split/arm64
+	$(PY) tools/split.py $(BIN64) -o $(BUILD)/orig-split/arm64
+	$(PY) tools/orig.py pack --arch arm64 $(BUILD)/orig-split/arm64
 $(OUT64): $(ARM64_OBJS) $(SPLIT64_STAMP)
-	$(SPLIT64)/link.sh build/arm64/obj $@
+	$(SPLIT64)/link.sh $(BUILD)/arm64/obj $@
 compare: $(OUT64)
 	@$(PY) tools/orig.py check --arch arm64 $(OUT64) || { if [ -f $(BIN64) ]; then \
 	  $(PY) tools/split.py $(BIN64) --diff $(OUT64); echo; fi; \
 	  echo "a unit linked from source doesn't match: tools/arm64link.py finds which (config/nonmatching-arm64.csv)"; \
 	  exit 1; }
-diff: build/arm64/units.mk $(ARM64_CC_OBJS)
-	$(PY) tools/funcdiff.py $(BIN64) --list build/arm64/decompiled.txt
+diff: $(BUILD)/arm64/units.mk $(ARM64_CC_OBJS)
+	$(PY) tools/funcdiff.py $(BIN64) --list $(BUILD)/arm64/decompiled.txt
 clean:
-	rm -rf build/arm64/cc build/arm64/obj build/arm64/units build/arm64/units.mk build/arm64/decompiled.txt \
-	  build/arm64/linked.txt build/arm64/.sources $(OUT64) $(OUT64).map
+	rm -rf $(BUILD)/arm64/cc $(BUILD)/arm64/obj $(BUILD)/arm64/units $(BUILD)/arm64/units.mk $(BUILD)/arm64/decompiled.txt \
+	  $(BUILD)/arm64/linked.txt $(BUILD)/arm64/.sources $(OUT64) $(OUT64).map
 else ifneq ($(ARCH),armv7)
 $(error ARCH is armv7 or arm64)
 else
@@ -81,13 +96,13 @@ all: compare
 
 # per-unit rules; regenerated when the units or the set of source files change
 SOURCES := $(shell find src thirdparty -type f 2>/dev/null | sort)
-build/.sources: FORCE
+$(BUILD)/.sources: FORCE
 	@mkdir -p $(@D)
 	@echo '$(SOURCES)' | cmp -s - $@ || echo '$(SOURCES)' > $@
-build/units.mk: config/units.csv config/nonmatching.csv config/thirdparty.csv tools/configure.py build/.sources
-	$(PY) tools/configure.py config/units.csv -o $@
+$(BUILD)/units.mk: config/units.csv config/nonmatching.csv config/thirdparty.csv tools/configure.py $(BUILD)/.sources
+	$(PY) tools/configure.py --build-root $(BUILD) config/units.csv -o $@
 	@touch $@
-include build/units.mk
+include $(BUILD)/units.mk
 # header dependencies, written by the compiles
 -include $(CC_OBJS:=.d)
 
@@ -100,23 +115,23 @@ $(SPLIT_STAMP): $(wildcard orig/armv7/*) tools/orig.py
 
 # maintainer: the committed pieces and stubs again, from the original (lib/)
 orig-data:
-	$(PY) tools/split.py $(BIN) -o build/orig-split/armv7
-	$(PY) tools/orig.py pack --arch armv7 build/orig-split/armv7
+	$(PY) tools/split.py $(BIN) -o $(BUILD)/orig-split/armv7
+	$(PY) tools/orig.py pack --arch armv7 $(BUILD)/orig-split/armv7
 
 $(OUT): $(OBJS) $(SPLIT_STAMP)
-	$(SPLIT)/link.sh build/obj $@
+	$(SPLIT)/link.sh $(BUILD)/obj $@
 
 # the original's SHA-256 and size (orig/originals.txt); with the original in lib/, a difference is shown per section
 # and per function
 compare: $(OUT)
 	@$(PY) tools/orig.py check --arch armv7 $(OUT) || { if [ -f $(BIN) ]; then \
-	  $(PY) tools/split.py $(BIN) --diff $(OUT); echo; $(PY) tools/funcdiff.py $(BIN) --list build/decompiled.txt; \
+	$(PY) tools/split.py $(BIN) --diff $(OUT); echo; $(PY) tools/funcdiff.py $(BIN) --list $(BUILD)/decompiled.txt; \
 	  fi; exit 1; }
 
 # progress for decompilati.onl; only meaningful once the compare passed, so it depends on it. The built library is
 # then the original, so it's the reference
 report: compare
-	$(PY) tools/report.py $(OUT) -o build/report.json --summary
+	$(PY) tools/report.py $(OUT) -o $(BUILD)/report.json --summary
 
 # arm64's progress for decompilati.onl (version arm64): each function of a unit with an arm64 object in build/arm64/cc
 # counts when its bytes match the original's, and the units the arm64 build links from source count whole (and
@@ -128,21 +143,21 @@ report-arm64:
 	$(MAKE) -k ARCH=arm64 compile $(if $(filter -j% --jobserver%,$(MAKEFLAGS)),,-j$(shell nproc)) || \
 	  echo "report-arm64: some arm64 objects didn't compile; their functions count as unmatched" >&2
 	@if $(MAKE) ARCH=arm64 compare $(if $(filter -j% --jobserver%,$(MAKEFLAGS)),,-j$(shell nproc)); then \
-	  ref=build/arm64/libGTASA.so linked="--linked build/arm64/linked.txt"; \
+	  ref=$(BUILD)/arm64/libGTASA.so linked="--linked $(BUILD)/arm64/linked.txt"; \
 	elif [ -f lib/arm64-v8a/libGTASA.so ]; then ref=lib/arm64-v8a/libGTASA.so linked=; \
 	  echo "report-arm64: the arm64 build isn't identical; nothing counts as linked" >&2; \
 	else echo "report-arm64: the arm64 build isn't identical and there's no lib/arm64-v8a to compare with" >&2; \
 	  exit 1; fi; \
-	$(PY) tools/report.py $$ref -o build/arm64/report.json --objects build/arm64/cc $$linked --summary
+	$(PY) tools/report.py $$ref -o $(BUILD)/arm64/report.json --objects $(BUILD)/arm64/cc $$linked --summary
 
 # workarounds that match but probably aren't the original's code (docs/workflow.md)
 fakematches:
 	@grep -rn "FAKEMATCH" src || echo "none"
 
 # the compiled units' functions against the original's
-diff: build/units.mk $(DECOMPILED)
-	$(PY) tools/funcdiff.py $(BIN) --list build/decompiled.txt
+diff: $(BUILD)/units.mk $(DECOMPILED)
+	$(PY) tools/funcdiff.py $(BIN) --list $(BUILD)/decompiled.txt
 
 clean:
-	rm -rf build/obj build/cc build/units build/units.mk build/decompiled.txt build/.sources $(OUT) $(OUT).map
+	rm -rf $(BUILD)/obj $(BUILD)/cc $(BUILD)/units $(BUILD)/units.mk $(BUILD)/decompiled.txt $(BUILD)/.sources $(OUT) $(OUT).map
 endif

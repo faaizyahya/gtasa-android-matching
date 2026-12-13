@@ -72,6 +72,16 @@ else
 fi
 [[ $lib == 0 ]] && flags+=(-ffinite-math-only)
 
+# A separate build directory is used for this profile. The matching/original profile never sets
+# this variable, so its compiler inputs and expected binary remain unchanged.
+case ${GTASA_BUILD_PROFILE:-original} in
+  original) ;;
+  standalone)
+    [[ $lib == 1 ]] || flags+=(-DINDOROLEPLAY_STANDALONE=1)
+    ;;
+  *) echo "tools/cc.sh: GTASA_BUILD_PROFILE must be original or standalone" >&2; exit 2 ;;
+esac
+
 mkdir -p "$(dirname "$out")"
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 

@@ -1608,10 +1608,10 @@ def piece_path(m, o):
     return m.unit[o]["object"]
 
 
-def clang_comment():
+def clang_comment(split_root="build/arm64/split"):
     """.comment of an object the arm64 compiler writes."""
     tools = os.path.dirname(os.path.abspath(__file__))
-    tmp = os.path.join("build", "arm64", "split", "probe")
+    tmp = os.path.join(split_root, "probe")
     os.makedirs(tmp, exist_ok=True)
     src, obj = os.path.join(tmp, "probe.cpp"), os.path.join(tmp, "probe.o")
     with open(src, "w") as fh:
@@ -1622,12 +1622,19 @@ def clang_comment():
     return o.section_data(o.sec[".comment"])
 
 
-def write_link_script(path, objdir, out, objs, libdirs, ld_options=(), writer="tools/split64.py"):
+def write_link_script(path, objdir, out, objs, libdirs, ld_options=(), writer="tools/split64.py",
+                      standalone=False):
     """The original's link as a script: link.sh [OBJDIR [OUTPUT]] (objects relative to OBJDIR)."""
-    cmd = [LD, *LD_OPTIONS, *ld_options, f"--sysroot={NDK}/platforms/android-24/arch-arm64", "-m",
+    # The standalone profile compiles the repository's OpenAL unity source into libGTASA.so.
+    # Social Club is intentionally absent and OpenAL must resolve from that real compiled source,
+    # never from orig/arm64's metadata-only link stub.
+    excluded = {"-lSCAnd", "-lOpenAL64"} if standalone else set()
+    link_libs = [lib for lib in LINK_LIBS if lib not in excluded]
+    strict = ["--no-undefined"] if standalone else []
+    cmd = [LD, *LD_OPTIONS, *ld_options, *strict, f"--sysroot={NDK}/platforms/android-24/arch-arm64", "-m",
            "aarch64linux", "-shared", "--eh-frame-hdr", "--hash-style=sysv", "-z", "now", "-z", "relro", "-z",
            "noexecstack", "-soname", "libGTASA.so", "-Map", "@OUT@.map", "-o", "@OUT@", f"{PLAT}/crtbegin_so.o",
-           *objs, *(f"-L{d}" for d in libdirs), f"-L{PLAT}", *LINK_LIBS, "late_commons.o",
+           *objs, *(f"-L{d}" for d in libdirs), f"-L{PLAT}", *link_libs, "late_commons.o",
            f"{PLAT}/crtend_so.o"]
     line = " ".join(shlex.quote(c) for c in cmd).replace("@OUT@", '"$out"')
     with open(path, "w") as fh:
@@ -1652,7 +1659,7 @@ def main(argv=None):
     if args.diff:
         return split.compare(args.binary, args.diff)
     m = load(args.binary, args.units)
-    b = Builder(m, clang_comment())
+    b = Builder(m, clang_comment(args.out))
     objdir = os.path.abspath(os.path.join(args.out, "obj"))
     for root, dirs, files in os.walk(objdir):
         for fn in files:
