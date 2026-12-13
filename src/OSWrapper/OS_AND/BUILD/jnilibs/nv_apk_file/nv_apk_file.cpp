@@ -8,8 +8,8 @@
 #include <strings.h>
 #include <limits.h>
 #include <map>
-#include <mutex>
 #include <new>
+#include <pthread.h>
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_apk_file/nv_apk_file.h"
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_apk_file/nv_apk_callback_file.h"
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_apk_file/nv_apk_file_contract.h"
@@ -44,7 +44,23 @@ struct NativeFile
     AAsset *asset;
     NvAPKCallbackFile *callback;
 };
-std::mutex s_files_mutex;
+class NativeMutexGuard
+{
+public:
+    explicit NativeMutexGuard(pthread_mutex_t *mutex)
+        : m_mutex(mutex)
+    {
+        pthread_mutex_lock(m_mutex);
+    }
+    NativeMutexGuard(const NativeMutexGuard &) = delete;
+    NativeMutexGuard &operator=(const NativeMutexGuard &) = delete;
+    ~NativeMutexGuard() { pthread_mutex_unlock(m_mutex); }
+
+private:
+    pthread_mutex_t *m_mutex;
+};
+
+pthread_mutex_t s_files_mutex = PTHREAD_MUTEX_INITIALIZER;
 std::map<uintptr_t, NativeFile> s_files;
 uintptr_t s_next_token = 1;
 bool s_accepting_files = false;
@@ -232,7 +248,7 @@ void NvAPKInit(jobject activity, jobject assetManager)
     clearException(env);
     initializeProvider(env, activity);  // An absent/invalid generation must not prevent bundled assets from working.
     {
-        std::lock_guard<std::mutex> lock(s_files_mutex);
+        NativeMutexGuard lock(&s_files_mutex);
         s_accepting_files = s_manager != NULL || providerUsable();
     }
 
@@ -318,7 +334,7 @@ NvAPKFile *NvAPKOpen(const char *path)
         JNIEnv *env = NVThreadGetCurrentJNIEnv();
         if (!env)
             return NULL;
-        std::lock_guard<std::mutex> lock(s_files_mutex);
+        NativeMutexGuard lock(&s_files_mutex);
         if (!s_accepting_files || !providerUsable())
             return NULL;
         jstring entryName = env->NewStringUTF(zipName);
@@ -349,7 +365,7 @@ NvAPKFile *NvAPKOpen(const char *path)
         AAsset_close(asset);
         return NULL;
     }
-    std::lock_guard<std::mutex> lock(s_files_mutex);
+    NativeMutexGuard lock(&s_files_mutex);
     if (!s_accepting_files)
     {
         if (record.backend == ASSET_MANAGER_FILE)
@@ -372,7 +388,7 @@ void NvAPKClose(NvAPKFile *file)
 {
     if (!file)
         return;
-    std::lock_guard<std::mutex> lock(s_files_mutex);
+    NativeMutexGuard lock(&s_files_mutex);
     std::map<uintptr_t, NativeFile>::iterator it = s_files.find(keyOf(file));
     if (it == s_files.end())
         return;
@@ -416,7 +432,7 @@ size_t NvAPKSize(NvAPKFile *stream)
 {
     if (!stream)
         return 0;
-    std::lock_guard<std::mutex> lock(s_files_mutex);
+    NativeMutexGuard lock(&s_files_mutex);
     std::map<uintptr_t, NativeFile>::iterator it = s_files.find(keyOf(stream));
     if (it == s_files.end())
         return 0;
@@ -430,7 +446,7 @@ long int NvAPKSeek(NvAPKFile *stream, long int offset, int type)
 {
     if (!stream)
         return -1;
-    std::lock_guard<std::mutex> lock(s_files_mutex);
+    NativeMutexGuard lock(&s_files_mutex);
     std::map<uintptr_t, NativeFile>::iterator it = s_files.find(keyOf(stream));
     if (it == s_files.end())
         return -1;
@@ -454,7 +470,7 @@ long int NvAPKTell(NvAPKFile *stream)
 {
     if (!stream)
         return -1;
-    std::lock_guard<std::mutex> lock(s_files_mutex);
+    NativeMutexGuard lock(&s_files_mutex);
     std::map<uintptr_t, NativeFile>::iterator it = s_files.find(keyOf(stream));
     if (it == s_files.end())
         return -1;
@@ -475,7 +491,7 @@ size_t NvAPKRead(void *ptr, size_t size, size_t nmemb, NvAPKFile *stream)
     if (!ptr || !stream || size == 0 || nmemb == 0 || nmemb > SIZE_MAX / size)
         return 0;
     size_t requested = size * nmemb;
-    std::lock_guard<std::mutex> lock(s_files_mutex);
+    NativeMutexGuard lock(&s_files_mutex);
     std::map<uintptr_t, NativeFile>::iterator it = s_files.find(keyOf(stream));
     if (it == s_files.end())
         return 0;
@@ -491,7 +507,7 @@ int NvAPKEOF(NvAPKFile *stream)
 {
     if (!stream)
         return 1;
-    std::lock_guard<std::mutex> lock(s_files_mutex);
+    NativeMutexGuard lock(&s_files_mutex);
     std::map<uintptr_t, NativeFile>::iterator it = s_files.find(keyOf(stream));
     if (it == s_files.end())
         return 1;
@@ -503,7 +519,7 @@ int NvAPKEOF(NvAPKFile *stream)
 void NvAPKShutdown()
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    std::lock_guard<std::mutex> lock(s_files_mutex);
+    NativeMutexGuard lock(&s_files_mutex);
     s_accepting_files = false;
     for (std::map<uintptr_t, NativeFile>::iterator it = s_files.begin(); it != s_files.end(); ++it)
     {

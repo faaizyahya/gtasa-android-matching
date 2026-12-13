@@ -185,10 +185,10 @@ def main():
           f" {THIRDPARTY}/")
 
 
-def nonmatching_arm64(path, known):
+def nonmatching_arm64(path, known, standalone=False):
     """{object: [functions]} from config/nonmatching-arm64.csv; an empty function means the whole unit."""
     out = {}
-    if not os.path.isfile(path):
+    if standalone or not os.path.isfile(path):
         return out
     with open(path) as f:
         for r in csv.DictReader(f):
@@ -211,7 +211,8 @@ def arm64(units_csv, out):
         units = [u for u in csv.DictReader(f) if u["area"] != "ndk"]
     config = os.path.dirname(units_csv)
     thirdparty = thirdparty_sources(os.path.join(config, "thirdparty.csv"))
-    pieces = nonmatching_arm64(os.path.join(config, "nonmatching-arm64.csv"), {u["object"] for u in units})
+    pieces = nonmatching_arm64(os.path.join(config, "nonmatching-arm64.csv"), {u["object"] for u in units},
+                               standalone=os.environ.get("GTASA_BUILD_PROFILE") == "standalone")
     cc, objdir, modes = f"{BUILD}/arm64/cc", f"{BUILD}/arm64/obj", f"{BUILD}/arm64/units"
     rules, ccobjs, objs, listed, linked = [], [], [], [], []
     for u in units:
