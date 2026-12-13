@@ -97,6 +97,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Test NvAPK file-handle contract
+        run: |
+          c++ -std=c++14 -Wall -Wextra -Werror -I src \
+            android-integration/nativeTest/NvAPKFileContractTest.cpp \
+            -o "$RUNNER_TEMP/nv-apk-file-contract-test"
+          "$RUNNER_TEMP/nv-apk-file-contract-test"
+
       - name: Install Nix
         uses: cachix/install-nix-action@v30
 
