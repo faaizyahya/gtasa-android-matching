@@ -108,7 +108,11 @@ void SetupDataDownload();
 
 bool xboxSaveCheck;
 unsigned int startDownloadTime;
+#if defined(INDOROLEPLAY_STANDALONE)
+bool UseCloudSaves = false;
+#else
 bool UseCloudSaves = true;
+#endif
 int GameToSKip;
 bool IsWaitingForCloud;
 

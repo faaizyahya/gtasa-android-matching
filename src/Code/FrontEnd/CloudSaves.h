@@ -21,4 +21,6 @@ void OS_ApplicationPreinit();
 void SCCloudSaveStateUpdate();
 
 // C, defined outside the game code (no DWARF); its declaration's home is unconfirmed
+#if !defined(INDOROLEPLAY_STANDALONE)
 extern "C" const char *GetRockstarID();
+#endif

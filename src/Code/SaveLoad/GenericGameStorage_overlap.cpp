@@ -671,11 +671,13 @@ bool CGenericGameStorage::OpenFileForReading(char *FileName, UInt32 SlotNumber)
         {
             sprintf(ms_LoadFileNameWithPath, "%s%i%s", MarketingPCSaveFileName, SlotNumber + 1, ".b");
         }
+#if !defined(INDOROLEPLAY_STANDALONE)
         else if (IsCloudSlot(SlotNumber) == true)
         {
             const char *rsID = GetRockstarID();
             sprintf(ms_LoadFileNameWithPath, "%s%i_%s%s", DefaultPCSaveFileName, SlotNumber + 1, rsID, ".b");
         }
+#endif
         else
         {
             sprintf(ms_LoadFileNameWithPath, "%s%i%s", DefaultPCSaveFileName, SlotNumber + 1, ".b");
@@ -774,12 +776,14 @@ void CGenericGameStorage::MakeValidSaveName(int SlotNumber)
 
     BuildSaveName[0] = '\0';
 
+#if !defined(INDOROLEPLAY_STANDALONE)
     if (IsCloudSlot(SlotNumber) == true)
     {
         const char *rsID = GetRockstarID();
         sprintf(BuildSaveName, "%s%i_%s", DefaultPCSaveFileName, SlotNumber + 1, rsID);
     }
     else
+#endif
     {
         sprintf(BuildSaveName, "%s%i", DefaultPCSaveFileName, SlotNumber + 1);
     }

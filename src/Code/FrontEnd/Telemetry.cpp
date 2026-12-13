@@ -135,7 +135,9 @@ void AddStat(int index, T value, char dataType, bool isFloat)
 
 #if defined(INDOROLEPLAY_STANDALONE)
 // Profile telemetry depends on Social Club and is deliberately unavailable in this profile.
-void DoProfileStats() { }
+void DoProfileStats()
+{
+}
 #else
 void DoProfileStats()
 {
@@ -249,7 +251,9 @@ unsigned int DelayBetweenSends = 7200000;
 unsigned int OneTimeSend = 900000;
 
 #if defined(INDOROLEPLAY_STANDALONE)
-void Telemetry::SendTelemetry() { }
+void Telemetry::SendTelemetry()
+{
+}
 #else
 void Telemetry::SendTelemetry()
 {
@@ -297,7 +301,9 @@ void Telemetry::SendTelemetry()
 unsigned int lastUpdateTime;
 
 #if defined(INDOROLEPLAY_STANDALONE)
-void EnterGameFromSC() { }
+void EnterGameFromSC()
+{
+}
 #else
 void EnterGameFromSC()
 {
@@ -310,7 +316,9 @@ unsigned int lastUpdateProfilestatsTime;
 unsigned int DelayBetweenProfilestats = 600000;
 
 #if defined(INDOROLEPLAY_STANDALONE)
-void UpdateTelemetry() { }
+void UpdateTelemetry()
+{
+}
 #else
 void UpdateTelemetry()
 {

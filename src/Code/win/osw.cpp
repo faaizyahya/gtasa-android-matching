@@ -55,7 +55,9 @@ extern "C" void mpg123_exit();
 
 // defined elsewhere in the game (no header of theirs is known)
 extern bool AnisoAvailable;
+#if !defined(INDOROLEPLAY_STANDALONE)
 extern void (*EnterGameFromSCFunc)();
+#endif
 void Menu_LoadSettings();
 void LoadTelemetry();
 void InitProfileData();
@@ -245,7 +247,9 @@ RwBool psInitialize()
     LoadTelemetry();
     InitProfileData();
 
+#if !defined(INDOROLEPLAY_STANDALONE)
     EnterGameFromSCFunc = EnterGameFromSC;
+#endif
 
     TheText.Unload(false);
 

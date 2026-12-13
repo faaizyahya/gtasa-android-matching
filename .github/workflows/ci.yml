@@ -123,7 +123,7 @@ jobs:
           grep -Fq 'Library soname: [libGTASA.so]' "$inspection/readelf-dynamic.txt"
           ! grep -Fq 'Shared library: [libSCAnd.so]' "$inspection/readelf-dynamic.txt"
           ! grep -Fq 'Shared library: [libOpenAL64.so]' "$inspection/readelf-dynamic.txt"
-          ! grep -Eiq '(^|[^[:alnum:]_])(scmainUpdate|IsSCSignedIn|EnterSocialCLub|ProfileStatsSend|TelemetryDataSend|TelemetryDataFlush|IsProfileStatsBusy|cloud(Get|Start|Mod|Is)|sc[A-Z][[:alnum:]_]*)' "$inspection/nm-undefined.txt"
+          ! grep -Eiq '(^|[^[:alnum:]_])(scmainUpdate|IsSCSignedIn|EnterSocialCLub|EnterGameFromSCFunc|GetRockstarID|ProfileStatsSend|TelemetryDataSend|TelemetryDataFlush|IsProfileStatsBusy|cloud(Get|Start|Mod|Is)|sc[A-Z][[:alnum:]_]*)' "$inspection/nm-undefined.txt"
           grep -Fq ' T JNI_OnLoad' "$inspection/nm-dynamic.txt"
           grep -Fq ' T Java_com_nvidia_devtech_NvEventQueueActivity_jniNvAPKInit' "$inspection/nm-dynamic.txt"
           awk '/Shared library:/ { gsub(/[\[\]]/, "", $NF); print $NF }' "$inspection/readelf-dynamic.txt" \

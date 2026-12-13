@@ -20,14 +20,32 @@ int NextCheckTime;
 #if defined(INDOROLEPLAY_STANDALONE)
 // The standalone gameplay profile does not contain Social Club. This is service availability,
 // not an authentication result; no sign-in state is fabricated or queried.
-bool IsSCCloudAvailable() { return false; }
-bool IsSCCloudFree() { return false; }
-void UpdateCloudSaves() { }
-void AddSCCloudWatch() { }
-bool NewSCCloudSaveAvailable(int) { return false; }
-void SaveGameToSCCloud(int, const char *, int) { }
-void SCCloudSaveStateUpdate() { }
+bool IsSCCloudAvailable()
+{
+    return false;
+}
+bool IsSCCloudFree()
+{
+    return false;
+}
+void UpdateCloudSaves()
+{
+}
+void AddSCCloudWatch()
+{
+}
+bool NewSCCloudSaveAvailable(int)
+{
+    return false;
+}
+void SaveGameToSCCloud(int, const char *, int)
+{
+}
+void SCCloudSaveStateUpdate()
+{
+}
 #else
+bool IsSCSignedIn();
 bool IsSCCloudAvailable()
 {
     if (NextCheckTime + 5000 < OS_TimeMS())

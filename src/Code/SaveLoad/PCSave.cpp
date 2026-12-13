@@ -67,11 +67,13 @@ void C_PcSave::GenerateGameFilename(int SlotIndex, char *pString)
     {
         sprintf(pString, "%s%i%s", MarketingPCSaveFileName, SlotIndex + 1, ".b");
     }
+#if !defined(INDOROLEPLAY_STANDALONE)
     else if (IsCloudSlot(SlotIndex) == true)
     {
         const char *rsID = GetRockstarID();
         sprintf(pString, "%s%i_%s%s", DefaultPCSaveFileName, SlotIndex + 1, rsID, ".b");
     }
+#endif
     else
     {
         sprintf(pString, "%s%i%s", DefaultPCSaveFileName, SlotIndex + 1, ".b");
@@ -162,11 +164,13 @@ bool C_PcSave::DeleteSlot(int8 SlotNumber)
     {
         sprintf(FileToUse, "%s%i.b", MarketingPCSaveFileName, SlotNumber + 1);
     }
+#if !defined(INDOROLEPLAY_STANDALONE)
     else if (IsCloudSlot(SlotNumber) == true)
     {
         const char *rsID = GetRockstarID();
         sprintf(FileToUse, "%s%i_%s%s", DefaultPCSaveFileName, SlotNumber + 1, rsID, ".b");
     }
+#endif
     else
     {
         sprintf(FileToUse, "%s%i.b", DefaultPCSaveFileName, SlotNumber + 1);
