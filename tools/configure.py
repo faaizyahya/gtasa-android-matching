@@ -126,7 +126,8 @@ def main():
     thirdparty = thirdparty_sources(os.path.join(os.path.dirname(args.units), "thirdparty.csv"))
     known = {u["object"] for u in units}
     for obj, funcs in nonmatching.items():
-        bad = [f for f in funcs if not re.fullmatch(r"[A-Za-z0-9_]+", f)]
+        whole_unit = funcs == ["*"]
+        bad = [] if whole_unit else [f for f in funcs if f == "*" or not re.fullmatch(r"[A-Za-z0-9_]+", f)]
         if obj not in known or bad:
             sys.exit(f"config/nonmatching.csv: {obj}: unknown object or bad function name {bad}")
     objs, rules, decompiled, ccobjs, vendored = [], [], [], [], []
@@ -134,7 +135,7 @@ def main():
         obj = f"{BUILD}/obj/{u['object']}"
         mode_file = f"{BUILD}/units/{u['object']}.mode"
         objs.append(esc(obj))
-        src = f"{SRC}/{u['source']}" if u["source"] else None
+        src = f"{SRC}/{u['source']}" if u["source"] and nonmatching.get(u["object"]) != ["*"] else None
         opts = (["--lib"] if u["area"] == "thirdparty" else []) + ([f"--{u['language']}"] if u["language"] else [])
         incs = "".join(f" {f}" for prefix, flags in FLAGS.items() if u["source"].startswith(prefix) for f in flags)
         # an upstream source under thirdparty/ (config/thirdparty.csv), only for third-party units
